@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\KatalogController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\PropertyAdminController;
@@ -41,9 +42,14 @@ Route::get('/robots.txt', function () {
 Route::get('/properti/{property:slug}', [PropertyController::class, 'show'])
     ->name('property.show');
 
-// Filter by category - uses Route Model Binding
+// Filter by category - dedicated SEO landing page (Google Ads Final URL per cluster)
 Route::get('/kategori/{category:slug}', [PropertyController::class, 'byCategory'])
     ->name('category.show');
+
+// Thematic Catalog landing pages — Google Ads Final URLs (static, SSR, unique per theme)
+// Available themes: dekat-stasiun | budget-2-miliar | ready-stock | investasi-properti | hotsale-terbatas
+Route::get('/katalog/{tema}', [KatalogController::class, 'show'])
+    ->name('katalog.show');
 
 // Grouped properties by Area
 Route::get('/area/{area}', [PropertyController::class, 'area'])

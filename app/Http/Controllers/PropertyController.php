@@ -217,30 +217,45 @@ class PropertyController extends Controller
     }
 
     /**
-     * Filter properties by category.
+     * Filter properties by category — dedicated SEO landing page.
+     * This is the "Final URL" for Google Ads campaigns per cluster.
      */
     public function byCategory(Request $request, Category $category): View
     {
-        $properties = Property::byCategory($category->slug)
+        $query = Property::byCategory($category->slug)
             ->with(['categories', 'conditions', 'photos'])
-            ->latest()
-            ->paginate(6)
-            ->withQueryString();
+            ->latest();
 
-        $categories = Category::orderBy('name')->get();
+        // Sort
+        $sort = $request->input('sort', 'latest');
+        match ($sort) {
+            'price_low'  => $query->orderBy('price', 'asc'),
+            'price_high' => $query->orderBy('price', 'desc'),
+            default      => $query->latest(),
+        };
+
+        $properties       = $query->paginate(12)->withQueryString();
+        $totalCount       = Property::byCategory($category->slug)->count();
         $parentCategories = Category::whereNull('parent_id')->with('children')->get();
-        $conditions = \App\Models\Property::CONDITIONS;
-        $featuredProperties = collect();
-        $areaStructures = $this->getAreaStructures();
 
-        return view('home', compact(
+        // Build WA URL with dynamic message mentioning the cluster name
+        $waUrl     = $category->getWhatsappUrl();
+        $waMessage = $category->getWhatsappMessage();
+
+        // SEO meta — uses DB values with auto-generated fallback
+        $metaTitle       = $category->getEffectiveMetaTitle();
+        $metaDescription = $category->getEffectiveMetaDescription();
+
+        return view('katalog.category', compact(
             'properties',
-            'categories',
-            'parentCategories',
-            'conditions',
-            'featuredProperties',
             'category',
-            'areaStructures'
+            'parentCategories',
+            'totalCount',
+            'sort',
+            'waUrl',
+            'waMessage',
+            'metaTitle',
+            'metaDescription'
         ));
     }
 

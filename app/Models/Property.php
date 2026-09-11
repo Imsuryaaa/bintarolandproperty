@@ -36,6 +36,19 @@ class Property extends Model
         'complex_name',
         'street_name',
         'is_featured',
+        'catalog_themes',
+    ];
+
+    /**
+     * Thematic catalog definitions — single source of truth.
+     * Used by: KatalogController, admin form, sitemap, homepage cards.
+     */
+    public const CATALOG_THEMES = [
+        'dekat-stasiun'      => ['label' => '🚉 Dekat Stasiun KRL',        'desc' => 'Properti dalam jarak tempuh < 10 menit ke stasiun KRL'],
+        'budget-2-miliar'    => ['label' => '💰 Budget ≤ 2 Miliar',         'desc' => 'Properti dengan harga maksimal Rp 2.000.000.000'],
+        'ready-stock'        => ['label' => '🏠 Ready Stock / Siap Huni',   'desc' => 'Unit tersedia langsung, bisa langsung KPR & huni'],
+        'investasi-properti' => ['label' => '📈 Cocok untuk Investasi',     'desc' => 'Kavling, ruko, atau hunian dengan potensi ROI tinggi'],
+        'hotsale-terbatas'   => ['label' => '🔥 Hotsale / Penawaran Spesial','desc' => 'Penawaran terbatas dengan promo/bonus eksklusif'],
     ];
 
     /**
@@ -66,14 +79,15 @@ class Property extends Model
     ];
 
     protected $casts = [
-        'price' => 'decimal:2',
-        'bedrooms' => 'integer',
-        'bathrooms' => 'integer',
-        'land_area' => 'integer',
-        'build_area' => 'integer',
-        'is_featured' => 'boolean',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
+        'price'          => 'decimal:2',
+        'bedrooms'       => 'integer',
+        'bathrooms'      => 'integer',
+        'land_area'      => 'integer',
+        'build_area'     => 'integer',
+        'is_featured'    => 'boolean',
+        'catalog_themes' => 'array',   // auto JSON encode/decode
+        'created_at'     => 'datetime',
+        'updated_at'     => 'datetime',
     ];
 
     /**

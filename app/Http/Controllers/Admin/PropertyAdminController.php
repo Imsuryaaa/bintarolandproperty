@@ -82,6 +82,8 @@ class PropertyAdminController extends Controller
             'complex_name' => 'nullable|string|max:255',
             'street_name'  => 'nullable|string|max:255',
             'is_featured'  => 'nullable|boolean',
+            'catalog_themes'   => 'nullable|array',
+            'catalog_themes.*' => 'string|in:' . implode(',', array_keys(\App\Models\Property::CATALOG_THEMES)),
             'photos'       => 'nullable|array|max:20',
             'photos.*'     => 'image|mimes:jpg,jpeg,png,webp,gif|max:10240',
             'category_id'  => 'required|exists:categories,id',
@@ -110,7 +112,8 @@ class PropertyAdminController extends Controller
             'district'    => $validated['district'],
             'complex_name'=> $validated['complex_name'] ?? null,
             'street_name' => $validated['street_name'] ?? null,
-            'is_featured' => $request->boolean('is_featured'),
+            'is_featured'        => $request->boolean('is_featured'),
+            'catalog_themes'     => $request->input('catalog_themes', []),
         ]);
 
         // Save multiple photos
@@ -186,6 +189,8 @@ class PropertyAdminController extends Controller
             'complex_name' => 'nullable|string|max:255',
             'street_name'  => 'nullable|string|max:255',
             'is_featured'  => 'nullable|boolean',
+            'catalog_themes'   => 'nullable|array',
+            'catalog_themes.*' => 'string|in:' . implode(',', array_keys(\App\Models\Property::CATALOG_THEMES)),
             'photos'       => 'nullable|array|max:20',
             'photos.*'     => 'image|mimes:jpg,jpeg,png,webp,gif|max:10240',
             'delete_photos' => 'nullable|array',
@@ -262,9 +267,10 @@ class PropertyAdminController extends Controller
             'province'    => $validated['province'],
             'city'        => $validated['city'],
             'district'    => $validated['district'],
-            'complex_name'=> $validated['complex_name'] ?? null,
-            'street_name' => $validated['street_name'] ?? null,
-            'is_featured' => $request->boolean('is_featured'),
+            'complex_name'   => $validated['complex_name'] ?? null,
+            'street_name'    => $validated['street_name'] ?? null,
+            'is_featured'    => $request->boolean('is_featured'),
+            'catalog_themes' => $request->input('catalog_themes', []),
         ]);
 
         $property->categories()->sync([$validated['category_id']]);

@@ -37,6 +37,29 @@
           fetchpriority="high">
 
     <?php echo app('Illuminate\Foundation\Vite')(['resources/css/app.css', 'resources/js/app.js']); ?>
+
+    
+    <?php if(env('GOOGLE_GA4_ID')): ?>
+    <!-- Google tag (gtag.js) — GA4 + Google Ads -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=<?php echo e(env('GOOGLE_GA4_ID')); ?>"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', '<?php echo e(env("GOOGLE_GA4_ID")); ?>');
+        <?php if(env('GOOGLE_ADS_ID')): ?>
+        gtag('config', '<?php echo e(env("GOOGLE_ADS_ID")); ?>');
+        <?php endif; ?>
+    </script>
+    <?php else: ?>
+    
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+    </script>
+    <?php endif; ?>
+
+    
     <?php echo $__env->yieldContent('head'); ?>
 </head>
 <body class="min-h-screen pb-16 xl:pb-0 overflow-x-hidden w-full">
@@ -49,9 +72,11 @@
 
     <?php echo $__env->make('partials.footer', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 
-    <!-- WhatsApp floating button -->
+    
+    <?php if(!View::hasSection('hide_global_wa')): ?>
     <a href="https://wa.me/<?php echo e(env('WHATSAPP_NUMBER', '6281234567890')); ?>?text=<?php echo e(urlencode('Halo Bintaro Land Property, saya ingin informasi properti.')); ?>"
        target="_blank" rel="noopener noreferrer"
+       onclick="if(typeof gtag==='function'){gtag('event','wa_click_global',{'event_category':'lead','event_label':'global_float'});}"
        class="hidden xl:flex fixed bottom-6 right-5 z-50 items-center gap-2 px-4 py-3 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all duration-200 group"
        aria-label="Chat WhatsApp">
         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -59,7 +84,9 @@
         </svg>
         <span class="hidden sm:inline">WhatsApp</span>
     </a>
+    <?php endif; ?>
 
 </body>
 </html>
+
 <?php /**PATH D:\Gawe\website landing page\bintaro-propertyv2\resources\views/layouts/app.blade.php ENDPATH**/ ?>

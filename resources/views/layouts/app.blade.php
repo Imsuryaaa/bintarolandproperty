@@ -37,6 +37,37 @@
           fetchpriority="high">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    {{--
+        Google Ads & GA4 Tracking
+        ══════════════════════════
+        INSTRUKSI SETUP:
+        1. Ganti G-XXXXXXXXXX dengan GA4 Measurement ID Anda
+        2. Ganti AW-XXXXXXXXX dengan Google Ads Conversion ID Anda
+        3. Di Google Ads → Tools → Conversions → buat Conversion Action "wa_click_katalog"
+           lalu copy "send_to" value ke .env sebagai GOOGLE_ADS_CONVERSION_ID
+    --}}
+    @if(env('GOOGLE_GA4_ID'))
+    <!-- Google tag (gtag.js) — GA4 + Google Ads -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ env('GOOGLE_GA4_ID') }}"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', '{{ env("GOOGLE_GA4_ID") }}');
+        @if(env('GOOGLE_ADS_ID'))
+        gtag('config', '{{ env("GOOGLE_ADS_ID") }}');
+        @endif
+    </script>
+    @else
+    {{-- Placeholder gtag untuk dev environment — agar tidak error --}}
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+    </script>
+    @endif
+
+    {{-- Slot untuk head scripts tambahan dari halaman tertentu --}}
     @yield('head')
 </head>
 <body class="min-h-screen pb-16 xl:pb-0 overflow-x-hidden w-full">
@@ -49,9 +80,17 @@
 
     @include('partials.footer')
 
-    <!-- WhatsApp floating button -->
+    {{--
+        WhatsApp Floating Button — Global (Desktop: pojok kanan bawah)
+        ================================================================
+        Pada halaman Katalog, ini digantikan oleh component sticky-wa-btn
+        yang memiliki pesan dinamis per kluster.
+        Di sini hanya tampil di halaman NON-katalog.
+    --}}
+    @if(!View::hasSection('hide_global_wa'))
     <a href="https://wa.me/{{ env('WHATSAPP_NUMBER', '6281234567890') }}?text={{ urlencode('Halo Bintaro Land Property, saya ingin informasi properti.') }}"
        target="_blank" rel="noopener noreferrer"
+       onclick="if(typeof gtag==='function'){gtag('event','wa_click_global',{'event_category':'lead','event_label':'global_float'});}"
        class="hidden xl:flex fixed bottom-6 right-5 z-50 items-center gap-2 px-4 py-3 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all duration-200 group"
        aria-label="Chat WhatsApp">
         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -59,6 +98,8 @@
         </svg>
         <span class="hidden sm:inline">WhatsApp</span>
     </a>
+    @endif
 
 </body>
 </html>
+

@@ -510,7 +510,97 @@
             </div>
         </div>
 
-        <!-- ── Foto Properti (Multi-Upload + Drag & Drop) ─────────── -->
+        <!-- ── Katalog Tematik (untuk landing page Google Ads) ──────── -->
+        <div class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 space-y-4 mt-5 mb-5">
+            <div class="pb-3 border-b border-gray-100 dark:border-gray-800">
+                <h2 class="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                    Masuk Katalog Tematik
+                    <span class="ml-1 text-[10px] font-normal text-gray-400 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">Opsional</span>
+                </h2>
+                <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                    Centang katalog yang sesuai — properti ini akan muncul di halaman landing page Google Ads yang dipilih.
+                    Satu properti bisa masuk ke lebih dari satu katalog.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <?php
+                    $currentThemes = old('catalog_themes', isset($property) ? ($property->catalog_themes ?? []) : []);
+                ?>
+
+                <?php $__currentLoopData = \App\Models\Property::CATALOG_THEMES; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $themeSlug => $themeData): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                <?php
+                    $isChecked = in_array($themeSlug, (array) $currentThemes);
+                    $colors = [
+                        'dekat-stasiun'      => 'blue',
+                        'budget-2-miliar'    => 'emerald',
+                        'ready-stock'        => 'amber',
+                        'investasi-properti' => 'purple',
+                        'hotsale-terbatas'   => 'red',
+                    ];
+                    $color = $colors[$themeSlug] ?? 'gray';
+                ?>
+                <label class="flex items-start gap-3 p-3.5 rounded-xl border-2 cursor-pointer transition-all duration-150
+                              <?php echo e($isChecked
+                                 ? 'border-' . $color . '-400 bg-' . $color . '-50 dark:bg-' . $color . '-900/20'
+                                 : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'); ?>"
+                       id="theme-label-<?php echo e($themeSlug); ?>">
+                    <input type="checkbox"
+                           name="catalog_themes[]"
+                           value="<?php echo e($themeSlug); ?>"
+                           class="mt-0.5 w-4 h-4 rounded border-gray-300 text-amber-500 focus:ring-amber-500 cursor-pointer flex-shrink-0"
+                           <?php echo e($isChecked ? 'checked' : ''); ?>
+
+                           onchange="toggleThemeLabel(this)">
+                    <div>
+                        <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 leading-tight">
+                            <?php echo e($themeData['label']); ?>
+
+                        </p>
+                        <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5 leading-relaxed">
+                            <?php echo e($themeData['desc']); ?>
+
+                        </p>
+                        <a href="<?php echo e(url('/katalog/' . $themeSlug)); ?>" target="_blank"
+                           class="inline-flex items-center gap-0.5 text-[10px] text-blue-500 hover:underline mt-1">
+                            Lihat halaman katalog
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                        </a>
+                    </div>
+                </label>
+                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+            </div>
+        </div>
+
+        <script>
+        function toggleThemeLabel(checkbox) {
+            var label = checkbox.closest('label');
+            var colors = {
+                'dekat-stasiun':      'blue',
+                'budget-2-miliar':    'emerald',
+                'ready-stock':        'amber',
+                'investasi-properti': 'purple',
+                'hotsale-terbatas':   'red',
+            };
+            var slug  = checkbox.value;
+            var color = colors[slug] || 'gray';
+
+            // Reset classes
+            label.className = label.className.replace(/border-\w+-400|bg-\w+-50|dark:bg-\w+-900\/20/g, '').trim();
+
+            if (checkbox.checked) {
+                label.classList.add(
+                    'border-' + color + '-400',
+                    'bg-' + color + '-50',
+                    'dark:bg-' + color + '-900/20'
+                );
+            } else {
+                label.classList.add('border-gray-200', 'dark:border-gray-700');
+            }
+        }
+        </script>
+
+
         <div class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 space-y-4 mt-5 mb-5">
             <h2 class="text-sm font-semibold text-gray-700 dark:text-gray-300 pb-3 border-b border-gray-100 dark:border-gray-800">
                 Foto Properti

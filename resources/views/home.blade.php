@@ -635,6 +635,145 @@
 @endif
 
 {{-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ --}}
+{{-- KATALOG TEMATIK (only on clean homepage)      --}}
+{{-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ --}}
+@if(!isset($category) && !$hasCategory && !request('search') && !request('min_price') && !request('max_price'))
+<section class="relative py-16 lg:py-20" style="background-color: #393944;">
+
+    {{-- Subtle decorative accents --}}
+    <div class="absolute inset-0 pointer-events-none">
+        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(234,179,8,0.07)_0%,_transparent_55%)]"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_right,_rgba(59,130,246,0.05)_0%,_transparent_60%)]"></div>
+    </div>
+
+    <div class="relative z-10 container-main">
+
+        {{-- Section Header --}}
+        <div class="text-center mb-10">
+            <p class="mb-2 justify-center flex items-center gap-1.5 text-brand-400 text-xs font-semibold tracking-[0.18em] uppercase">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                </svg>
+                Cari Berdasarkan Kebutuhan
+            </p>
+            <h2 class="text-2xl lg:text-3xl font-serif font-bold text-white relative inline-block">
+                Temukan Properti yang Tepat untuk Anda
+                <span class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-1/3 h-1.5 bg-brand-500 rounded-full"></span>
+            </h2>
+            <p class="text-gray-300 text-sm mt-6 max-w-lg mx-auto">
+                Pilih kategori yang sesuai kebutuhan Anda — setiap katalog dikurasi khusus dengan pilihan properti terbaik.
+            </p>
+        </div>
+
+        {{-- Thematic Catalog Cards Grid --}}
+        @php
+            $katalogs = [
+                [
+                    'tema'     => 'dekat-stasiun',
+                    'icon'     => '🚉',
+                    'label'    => 'Lokasi Strategis',
+                    'title'    => 'Dekat Stasiun KRL',
+                    'desc'     => 'Bebas macet, akses mudah ke Jakarta. Unit pilihan 5 menit dari stasiun.',
+                    'gradient' => 'from-blue-600 to-indigo-700',
+                    'hover'    => 'hover:shadow-blue-500/30',
+                    'badgeBg'  => 'bg-blue-500/20 text-blue-300 border border-blue-400/30',
+                ],
+                [
+                    'tema'     => 'budget-2-miliar',
+                    'icon'     => '💰',
+                    'label'    => 'Budget Friendly',
+                    'title'    => 'Budget ≤ 2 Miliar',
+                    'desc'     => 'Harga terjangkau, kualitas terjamin. Cicilan mulai 7 juta per bulan.',
+                    'gradient' => 'from-emerald-600 to-teal-700',
+                    'hover'    => 'hover:shadow-emerald-500/30',
+                    'badgeBg'  => 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30',
+                ],
+                [
+                    'tema'     => 'ready-stock',
+                    'icon'     => '🏠',
+                    'label'    => 'Siap Huni',
+                    'title'    => 'Ready Stock',
+                    'desc'     => 'Langsung ditempati tanpa inden. Proses KPR cepat, serah terima bulan ini.',
+                    'gradient' => 'from-brand-500 to-orange-600',
+                    'hover'    => 'hover:shadow-brand-500/30',
+                    'badgeBg'  => 'bg-orange-500/20 text-orange-300 border border-orange-400/30',
+                ],
+                [
+                    'tema'     => 'investasi-properti',
+                    'icon'     => '📈',
+                    'label'    => 'Investasi',
+                    'title'    => 'Investasi Properti',
+                    'desc'     => 'ROI rata-rata 8–12% per tahun. Kavling & ruko dengan potensi apresiasi tinggi.',
+                    'gradient' => 'from-purple-600 to-violet-700',
+                    'hover'    => 'hover:shadow-purple-500/30',
+                    'badgeBg'  => 'bg-purple-500/20 text-purple-300 border border-purple-400/30',
+                ],
+                [
+                    'tema'     => 'hotsale-terbatas',
+                    'icon'     => '🔥',
+                    'label'    => 'Penawaran Spesial',
+                    'title'    => 'Hotsale Terbatas',
+                    'desc'     => 'Unit eksklusif dengan bonus furnishing & free biaya KPR. Stok sangat terbatas!',
+                    'gradient' => 'from-red-500 to-rose-700',
+                    'hover'    => 'hover:shadow-red-500/30',
+                    'badgeBg'  => 'bg-red-500/20 text-red-300 border border-red-400/30',
+                ],
+            ];
+        @endphp
+
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+            @foreach($katalogs as $k)
+            <a href="{{ route('katalog.show', $k['tema']) }}"
+               class="group relative rounded-2xl overflow-hidden
+                      shadow-md hover:shadow-xl {{ $k['hover'] }}
+                      transition-all duration-300 hover:-translate-y-1 flex flex-col"
+               style="background-color: #41414d; border: 1px solid rgba(255,255,255,0.08);"
+               onmouseover="this.style.borderColor='rgba(255,255,255,0.2)'"
+               onmouseout="this.style.borderColor='rgba(255,255,255,0.08)'"
+               data-reveal>
+
+                {{-- Gradient top bar --}}
+                <div class="h-1.5 w-full bg-gradient-to-r {{ $k['gradient'] }}"></div>
+
+                <div class="p-4 sm:p-5 flex flex-col flex-1">
+                    {{-- Icon + badge --}}
+                    <div class="flex items-start justify-between mb-3">
+                        <span class="text-2xl sm:text-3xl leading-none" aria-hidden="true">{{ $k['icon'] }}</span>
+                        <span class="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full {{ $k['badgeBg'] }}">
+                            {{ $k['label'] }}
+                        </span>
+                    </div>
+
+                    {{-- Title --}}
+                    <h3 class="text-sm sm:text-base font-bold text-white leading-tight mb-1.5 group-hover:text-brand-400 transition-colors">
+                        {{ $k['title'] }}
+                    </h3>
+
+                    {{-- Description --}}
+                    <p class="text-xs text-gray-400 leading-relaxed flex-1">
+                        {{ $k['desc'] }}
+                    </p>
+
+                    {{-- CTA arrow --}}
+                    <div class="mt-3 flex items-center gap-1 text-xs font-semibold text-brand-400">
+                        <span>Lihat Katalog</span>
+                        <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </div>
+                </div>
+
+                {{-- Hover gradient overlay --}}
+                <div class="absolute inset-0 bg-gradient-to-br {{ $k['gradient'] }} opacity-0 group-hover:opacity-10 transition-opacity duration-300 pointer-events-none rounded-2xl"></div>
+            </a>
+            @endforeach
+        </div>
+
+    </div>
+</section>
+@endif
+
+{{-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ --}}
 {{-- ALL PROPERTIES                                --}}
 {{-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ --}}
 <section id="properties" class="py-12 lg:py-16 bg-white dark:bg-charcoal-950">

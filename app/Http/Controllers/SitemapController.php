@@ -3,20 +3,31 @@
 namespace App\Http\Controllers;
 
 use App\Models\Property;
+use App\Models\Category;
 use Illuminate\Http\Response;
 
 class SitemapController extends Controller
 {
     public function index(): Response
     {
-        // Ambil semua properti (slug + updated_at)
+        // Semua properti (slug + updated_at)
         $properties = Property::select('slug', 'updated_at')
             ->orderByDesc('updated_at')
             ->get();
 
-        $content = view('sitemap', compact('properties'))->render();
+        // Semua kategori untuk landing page per kluster
+        $categories = Category::select('slug', 'updated_at')
+            ->whereNotNull('parent_id') // Sub-categories only (not parent groups)
+            ->orderBy('name')
+            ->get();
+
+        // Halaman katalog tematik (static list dari KatalogController)
+        $temas = array_keys(KatalogController::getThemes());
+
+        $content = view('sitemap', compact('properties', 'categories', 'temas'))->render();
 
         return response($content, 200)
             ->header('Content-Type', 'application/xml');
     }
 }
+

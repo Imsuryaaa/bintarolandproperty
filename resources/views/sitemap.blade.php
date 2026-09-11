@@ -22,6 +22,41 @@
         <priority>0.6</priority>
     </url>
 
+    <url>
+        <loc>{{ url('/properti') }}</loc>
+        <changefreq>daily</changefreq>
+        <priority>0.9</priority>
+    </url>
+
+    <url>
+        <loc>{{ url('/hotsale') }}</loc>
+        <changefreq>daily</changefreq>
+        <priority>0.9</priority>
+    </url>
+
+    {{-- ── Katalog Tematik (Google Ads Landing Pages) ─────── --}}
+    {{-- Priority 0.95 — halaman utama untuk konversi Google Ads --}}
+
+    @foreach($temas as $tema)
+    <url>
+        <loc>{{ url('/katalog/' . $tema) }}</loc>
+        <changefreq>weekly</changefreq>
+        <priority>0.95</priority>
+    </url>
+    @endforeach
+
+    {{-- ── Halaman Kategori Per Kluster ────────────────────── --}}
+    {{-- Priority 0.85 — landing page per kluster properti --}}
+
+    @foreach($categories as $category)
+    <url>
+        <loc>{{ url('/kategori/' . $category->slug) }}</loc>
+        <lastmod>{{ $category->updated_at->toAtomString() }}</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.85</priority>
+    </url>
+    @endforeach
+
     {{-- ── Halaman Properti Dinamis ─────────────────────── --}}
 
     @foreach($properties as $property)
@@ -34,3 +69,4 @@
     @endforeach
 
 </urlset>
+
