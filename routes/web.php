@@ -27,6 +27,11 @@ Route::get('/hotsale', [PropertyController::class, 'hotsaleProperties'])
     ->name('properties.hotsale');
 
 
+// Thumbnail foto properti (dibuat sekali saat pertama diminta, lalu dilayani sebagai file statis)
+Route::get('/images/thumbs/{folder}/{file}', \App\Http\Controllers\ThumbnailController::class)
+    ->where(['folder' => '[A-Za-z0-9_-]+', 'file' => '[A-Za-z0-9_-]+\.webp'])
+    ->name('thumbnail');
+
 // Sitemap XML (for Google Search Console & SEO)
 Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])
     ->name('sitemap');
@@ -50,6 +55,12 @@ Route::get('/kategori/{category:slug}', [PropertyController::class, 'byCategory'
 // Available themes: dekat-stasiun | budget-2-miliar | ready-stock | investasi-properti | hotsale-terbatas
 Route::get('/katalog/{tema}', [KatalogController::class, 'show'])
     ->name('katalog.show');
+
+// Artikel
+Route::get('/artikel', [\App\Http\Controllers\ArticleController::class, 'index'])
+    ->name('articles.index');
+Route::get('/artikel/{article:slug}', [\App\Http\Controllers\ArticleController::class, 'show'])
+    ->name('articles.show');
 
 // Grouped properties by Area
 Route::get('/area/{area}', [PropertyController::class, 'area'])
@@ -84,12 +95,24 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware(AdminAuthenticate::class)->group(function () {
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
         Route::resource('properties', PropertyAdminController::class)->except(['show']);
+        Route::patch('properties/{property}/quick', [PropertyAdminController::class, 'quickUpdate'])
+            ->name('properties.quick-update');
 
         // Multi-photo management (AJAX)
         Route::delete('properties/{property}/photos/{photo}', [PropertyAdminController::class, 'destroyPhoto'])
             ->name('properties.photos.destroy');
         Route::post('properties/{property}/photos/reorder', [PropertyAdminController::class, 'reorderPhotos'])
             ->name('properties.photos.reorder');
+
+        // Konten halaman proyek / area (/kategori/{slug})
+        Route::resource('project-pages', \App\Http\Controllers\Admin\ProjectPageController::class)
+            ->only(['index', 'edit', 'update'])
+            ->parameters(['project-pages' => 'category']);
+
+        // Artikel
+        Route::resource('articles', \App\Http\Controllers\Admin\ArticleAdminController::class)->except(['show']);
+        Route::post('articles/upload-image', [\App\Http\Controllers\Admin\ArticleAdminController::class, 'uploadImage'])
+            ->name('articles.upload-image');
 
         // Promo management
         Route::resource('promos', \App\Http\Controllers\Admin\PromoAdminController::class)->only(['index', 'store', 'destroy']);

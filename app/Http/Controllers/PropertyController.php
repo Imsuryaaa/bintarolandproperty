@@ -63,8 +63,7 @@ class PropertyController extends Controller
         match ($sort) {
             'price_low' => $query->orderBy('price', 'asc'),
             'price_high' => $query->orderBy('price', 'desc'),
-            'latest' => $query->latest(),
-            default => $query->latest(),
+            default => $query->newestFirst(),
         };
 
         $properties = $query->paginate(6)->withQueryString();
@@ -76,15 +75,25 @@ class PropertyController extends Controller
 
         // Get featured properties for hero section
         $featuredProperties = Property::featured()
-            ->latest()
+            ->newestFirst()
             ->with(['categories', 'photos'])
             ->take(9)
             ->get();
 
         $areaStructures = $this->getAreaStructures();
         $activePromo = \App\Models\Promo::activeScheduled()->first();
+        $listingCount = Property::count();
+
+        // Properti yang baru turun harga (maks. 8, yang paling baru turun di depan)
+        $priceDrops = Property::recentPriceDrop()
+            ->with(['categories', 'photos'])
+            ->orderByDesc('price_dropped_at')
+            ->take(8)
+            ->get();
 
         return view('home', compact(
+            'listingCount',
+            'priceDrops',
             'properties',
             'categories',
             'parentCategories',
@@ -126,7 +135,7 @@ class PropertyController extends Controller
         match ($sort) {
             'price_low'  => $query->orderBy('price', 'asc'),
             'price_high' => $query->orderBy('price', 'desc'),
-            default      => $query->latest(),
+            default      => $query->newestFirst(),
         };
 
         $properties       = $query->paginate(12)->withQueryString();
@@ -176,7 +185,7 @@ class PropertyController extends Controller
         match ($sort) {
             'price_low'  => $query->orderBy('price', 'asc'),
             'price_high' => $query->orderBy('price', 'desc'),
-            default      => $query->latest(),
+            default      => $query->newestFirst(),
         };
 
         $properties       = $query->paginate(12)->withQueryString();
@@ -223,20 +232,43 @@ class PropertyController extends Controller
     public function byCategory(Request $request, Category $category): View
     {
         $query = Property::byCategory($category->slug)
-            ->with(['categories', 'conditions', 'photos'])
-            ->latest();
+            ->with(['categories', 'conditions', 'photos']);
 
-        // Sort
+        // Sort (orderBy pertama yang menentukan urutan, jadi jangan didahului newestFirst())
         $sort = $request->input('sort', 'latest');
         match ($sort) {
             'price_low'  => $query->orderBy('price', 'asc'),
             'price_high' => $query->orderBy('price', 'desc'),
-            default      => $query->latest(),
+            default      => $query->newestFirst(),
         };
 
         $properties       = $query->paginate(12)->withQueryString();
         $totalCount       = Property::byCategory($category->slug)->count();
         $parentCategories = Category::whereNull('parent_id')->with('children')->get();
+
+        // Ringkasan dari listing yang dijual: harga mulai, rentang luas tanah
+        $saleStats = Property::byCategory($category->slug)
+            ->where('listing_type', 'dijual')
+            // Harga per m² (kavling) tidak ikut dibandingkan sebagai "harga mulai"
+            ->selectRaw("COUNT(*) as unit_count,
+                MIN(CASE WHEN price_type = 'total' AND price > 0 THEN price END) as price_from,
+                MIN(NULLIF(land_area, 0)) as land_min,
+                MAX(land_area) as land_max")
+            ->first();
+
+        // Foto latar hero: foto pertama dari listing terbaru di proyek ini
+        $heroPhoto = Property::byCategory($category->slug)
+            ->whereHas('photos')
+            ->with('photos')
+            ->latest()
+            ->first()
+            ?->photos->first();
+
+        $articles = $category->articles()
+            ->published()
+            ->latest('published_at')
+            ->take(3)
+            ->get();
 
         // Build WA URL with dynamic message mentioning the cluster name
         $waUrl     = $category->getWhatsappUrl();
@@ -244,7 +276,10 @@ class PropertyController extends Controller
 
         // SEO meta — uses DB values with auto-generated fallback
         $metaTitle       = $category->getEffectiveMetaTitle();
-        $metaDescription = $category->getEffectiveMetaDescription();
+        $metaDescription = $category->getEffectiveMetaDescription(
+            $saleStats->price_from ? (float) $saleStats->price_from : null,
+            (int) $saleStats->unit_count
+        );
 
         return view('katalog.category', compact(
             'properties',
@@ -255,7 +290,10 @@ class PropertyController extends Controller
             'waUrl',
             'waMessage',
             'metaTitle',
-            'metaDescription'
+            'metaDescription',
+            'saleStats',
+            'heroPhoto',
+            'articles'
         ));
     }
 
@@ -351,7 +389,7 @@ class PropertyController extends Controller
                 $properties = Property::whereHas('categories', function ($q) use ($slugs) {
                     $q->whereIn('slug', $slugs);
                 })->with(['categories', 'conditions', 'photos'])
-                  ->latest()
+                  ->newestFirst()
                   ->take(6)
                   ->get();
 

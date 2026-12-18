@@ -11,15 +11,115 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
-use Spatie\Image\Image;
+use App\Support\ImageUploader;
 
 class PropertyAdminController extends Controller
 {
     public function index(Request $request)
     {
-        $properties = Property::with(['categories', 'conditions', 'photos'])->latest()->get();
+        $properties = Property::with(['categories', 'photos'])->latest()->get();
+        $issues = $properties->mapWithKeys(fn ($p) => [$p->id => $p->dataIssues()]);
+        $stats = $this->listStats($properties, $issues);
 
-        return view('admin.properties.index', compact('properties'));
+        return view('admin.properties.index', compact('properties', 'issues', 'stats'));
+    }
+
+    /**
+     * Perbaikan cepat dari daftar properti (tanpa reload): judul, tipe iklan, harga.
+     * Mengembalikan baris yang sudah dirender ulang + statistik terbaru.
+     */
+    public function quickUpdate(Request $request, Property $property): JsonResponse
+    {
+        $request->merge(['price' => $this->parsePrice($request->price_value, $request->price_unit)]);
+
+        $validated = $request->validate([
+            'title'            => 'required|string|max:255',
+            'listing_type'     => 'required|string|in:dijual,disewa',
+            'rent_period'      => 'nullable|string|in:tahun,bulan,hari',
+            'price_type'       => 'nullable|string|in:total,per_m2',
+            'price_value'      => 'required',
+            'price_unit'       => 'required|string|in:Ribu,Juta,Miliar,Triliun',
+            'price'            => 'required|numeric|min:1',
+            'mark_price_drop'  => 'nullable|boolean',
+        ], [
+            'price.min' => 'Harga belum diisi.',
+        ]);
+
+        $listingType = $validated['listing_type'];
+        $priceType   = in_array($property->property_type, ['tanah', 'ruko']) ? ($validated['price_type'] ?? 'total') : 'total';
+
+        $this->applyPriceRules($request, $property, $listingType, $priceType, (float) $validated['price']);
+
+        $property->fill([
+            'title'        => $validated['title'],
+            'slug'         => $property->title !== $validated['title']
+                ? $this->generateUniqueSlug($validated['title'], $property->id)
+                : $property->slug,
+            'listing_type' => $listingType,
+            'rent_period'  => $listingType === 'disewa' ? ($validated['rent_period'] ?? 'tahun') : null,
+            'price_type'   => $priceType,
+            'price'        => $validated['price'],
+        ])->save();
+
+        $property->load(['categories', 'photos']);
+        $all = Property::with('photos')->get();
+
+        return response()->json([
+            'message' => $property->wasChanged('price_dropped_at') && $property->price_dropped_at
+                ? "{$property->property_code} disimpan dan tampil sebagai Turun Harga."
+                : "{$property->property_code} disimpan.",
+            'resolved' => $property->dataIssues() === [],
+            'row'      => view('admin.properties._row', ['property' => $property])->render(),
+            'stats'    => $this->listStats($all, $all->mapWithKeys(fn ($p) => [$p->id => $p->dataIssues()])),
+        ]);
+    }
+
+    /**
+     * Angka ringkasan untuk kartu & filter di daftar properti.
+     */
+    private function listStats($properties, $issues): array
+    {
+        return [
+            'total'     => $properties->count(),
+            'new_month' => $properties->where('created_at', '>=', now()->subDays(30))->count(),
+            'dijual'    => $properties->where('listing_type', '!=', 'disewa')->count(),
+            'disewa'    => $properties->where('listing_type', 'disewa')->count(),
+            'hotsale'   => $properties->where('is_featured', true)->count(),
+            'turun'     => $properties->filter(fn ($p) => $p->has_recent_price_drop)->count(),
+            'cek'       => $issues->filter()->count(),
+        ];
+    }
+
+    /**
+     * Ubah input "7,5" + "Miliar" menjadi angka rupiah.
+     */
+    private function parsePrice($value, $unit): float
+    {
+        $multiplier = match ($unit) {
+            'Ribu'    => 1_000,
+            'Juta'    => 1_000_000,
+            'Miliar'  => 1_000_000_000,
+            'Triliun' => 1_000_000_000_000,
+            default   => 1,
+        };
+
+        return (float) str_replace(',', '.', (string) $value) * $multiplier;
+    }
+
+    /**
+     * Turun harga: hanya dicatat jika harga sebanding (jenis listing & jenis harga sama)
+     * dan admin mencentang "Tampilkan sebagai Turun Harga". Lihat Property::applyPriceChange().
+     */
+    private function applyPriceRules(Request $request, Property $property, string $listingType, string $priceType, float $newPrice): void
+    {
+        if ($request->boolean('clear_price_drop')
+            || $listingType !== ($property->listing_type ?? 'dijual')
+            || $priceType !== ($property->price_type ?? 'total')) {
+            $property->clearPriceDrop();
+            return;
+        }
+
+        $property->applyPriceChange($newPrice, $request->boolean('mark_price_drop'));
     }
 
     public function create()
@@ -155,16 +255,8 @@ class PropertyAdminController extends Controller
             ]);
         }
 
-        // 2. Parse price (convert comma to dot, multiply by unit)
-        $priceVal = (float) str_replace(',', '.', $request->price_value);
-        $multiplier = 1;
-        switch ($request->price_unit) {
-            case 'Ribu': $multiplier = 1000; break;
-            case 'Juta': $multiplier = 1000000; break;
-            case 'Miliar': $multiplier = 1000000000; break;
-            case 'Triliun': $multiplier = 1000000000000; break;
-        }
-        $request->merge(['price' => $priceVal * $multiplier]);
+        // 2. Parse price ("7,5" + "Miliar" → 7.500.000.000)
+        $request->merge(['price' => $this->parsePrice($request->price_value, $request->price_unit)]);
 
         $validated = $request->validate([
             'property_code'     => 'required|string|max:50',
@@ -197,6 +289,8 @@ class PropertyAdminController extends Controller
             'delete_photos.*' => 'exists:property_photos,id',
             'photo_order'  => 'nullable|string',   // JSON: "[1,3,2]"
             'category_id'  => 'required|exists:categories,id',
+            'mark_price_drop'  => 'nullable|boolean',
+            'clear_price_drop' => 'nullable|boolean',
         ]);
 
         // Delete individually-removed photos
@@ -234,6 +328,7 @@ class PropertyAdminController extends Controller
             $newDir = public_path('images/properties/' . $validated['property_code']);
             if (is_dir($oldDir) && !is_dir($newDir)) {
                 rename($oldDir, $newDir);
+                File::deleteDirectory(public_path('images/thumbs/' . $property->property_code));
                 // Also update DB file paths
                 foreach ($property->photos as $photo) {
                     $newPath = str_replace($property->property_code . '/', $validated['property_code'] . '/', $photo->file_path);
@@ -246,12 +341,17 @@ class PropertyAdminController extends Controller
             ? $this->generateUniqueSlug($validated['title'], $property->id)
             : $property->slug;
 
+        $listingType = $validated['listing_type'] ?? 'dijual';
+        $priceType   = in_array($validated['property_type'], ['tanah', 'ruko']) ? ($validated['price_type'] ?? 'total') : 'total';
+
+        $this->applyPriceRules($request, $property, $listingType, $priceType, (float) $validated['price']);
+
         $property->update([
             'property_code'      => $normalizedCode,
             'property_type'      => $validated['property_type'],
-            'listing_type'       => $validated['listing_type'] ?? 'dijual',
-            'rent_period'        => $validated['listing_type'] === 'disewa' ? ($validated['rent_period'] ?? 'tahun') : null,
-            'price_type'         => in_array($validated['property_type'], ['tanah', 'ruko']) ? ($validated['price_type'] ?? 'total') : 'total',
+            'listing_type'       => $listingType,
+            'rent_period'        => $listingType === 'disewa' ? ($validated['rent_period'] ?? 'tahun') : null,
+            'price_type'         => $priceType,
             'property_condition' => $validated['property_condition'],
             'title'              => $validated['title'],
             'slug'        => $slug,
@@ -276,7 +376,10 @@ class PropertyAdminController extends Controller
         $property->categories()->sync([$validated['category_id']]);
 
         return redirect()->route('admin.properties.index')
-            ->with('success', 'Properti berhasil diperbarui.');
+            ->with('highlight_property', $property->id)
+            ->with('success', $property->wasChanged('price_dropped_at') && $property->price_dropped_at
+                ? 'Properti diperbarui dan ditampilkan sebagai Turun Harga selama ' . Property::PRICE_DROP_DAYS . ' hari.'
+                : 'Properti berhasil diperbarui.');
     }
 
     /**
@@ -315,6 +418,7 @@ class PropertyAdminController extends Controller
 
     public function destroy(Property $property)
     {
+        File::deleteDirectory(public_path('images/thumbs/' . $property->property_code));
         $dirPath = public_path('images/properties/' . $property->property_code);
         if (File::exists($dirPath)) {
             File::deleteDirectory($dirPath);
@@ -333,103 +437,13 @@ class PropertyAdminController extends Controller
     /* ─── Helpers ─────────────────────────────────────────────── */
 
     /**
-     * Simpan foto properti dengan konversi ke WebP.
-     *
-     * Hierarki driver:
-     * 1. Spatie Image (Imagick atau GD — auto-detect)
-     *    → Lebih akurat, handle EXIF, color profile, dan resize berkualitas tinggi.
-     * 2. GD native fallback — jika Spatie tidak tersedia.
-     * 3. File original — last resort.
+     * Simpan foto properti sebagai WebP di public/images/properties/{kode}.
      */
     private function savePhoto($file, string $propertyCode): string
     {
-        $directory = public_path('images/properties/' . $propertyCode);
+        $filename = ImageUploader::storeAsWebp($file, public_path('images/properties/' . $propertyCode));
 
-        if (!File::exists($directory)) {
-            File::makeDirectory($directory, 0755, true);
-        }
-
-        $uuid     = (string) Str::uuid();
-        $filename = $uuid . '.webp';
-        $destPath = $directory . '/' . $filename;
-
-        // ── Driver 1: Spatie Image ─────────────────────────────────────────────
-        // Spatie Image v3 menggunakan GD atau Imagick secara otomatis.
-        // Lebih unggul dari GD raw: handle EXIF orientasi, ICC profile,
-        // dan kualitas resize (Lanczos resampling via Imagick jika tersedia).
-        if (class_exists('\\Spatie\\Image\\Image')) {
-            try {
-                Image::load($file->getRealPath())
-                    ->width(1600)       // Auto-resize: maks 1600px lebar, height proporsional
-                    ->quality(82)       // WebP quality 82 — sweet spot kualitas vs ukuran
-                    ->save($destPath);  // Spatie auto-detect format WebP dari ekstensi .webp
-
-                return $propertyCode . '/' . $filename;
-            } catch (\Throwable $e) {
-                // Spatie gagal → coba GD fallback di bawah
-                // (file mungkin partial, hapus dulu jika ada)
-                if (File::exists($destPath)) {
-                    File::delete($destPath);
-                }
-            }
-        }
-
-        // ── Driver 2: GD native ────────────────────────────────────────────────
-        // Dipakai jika Spatie tidak tersedia atau gagal.
-        if (function_exists('imagewebp') && function_exists('imagecreatefromstring')) {
-            try {
-                $rawData  = file_get_contents($file->getRealPath());
-                $srcImage = @imagecreatefromstring($rawData);
-
-                if ($srcImage !== false) {
-                    // Koreksi orientasi EXIF (penting untuk foto dari HP)
-                    $mime = $file->getMimeType();
-                    if (in_array($mime, ['image/jpeg', 'image/jpg']) && function_exists('exif_read_data')) {
-                        $exif = @exif_read_data($file->getRealPath());
-                        if (!empty($exif['Orientation'])) {
-                            switch ($exif['Orientation']) {
-                                case 3: $srcImage = imagerotate($srcImage, 180, 0); break;
-                                case 6: $srcImage = imagerotate($srcImage, -90, 0); break;
-                                case 8: $srcImage = imagerotate($srcImage, 90, 0);  break;
-                            }
-                        }
-                    }
-
-                    // Auto-resize: maks 1600px lebar
-                    $origW = imagesx($srcImage);
-                    $origH = imagesy($srcImage);
-                    $maxW  = 1600;
-
-                    if ($origW > $maxW) {
-                        $newW    = $maxW;
-                        $newH    = (int) round($origH * ($maxW / $origW));
-                        $resized = imagecreatetruecolor($newW, $newH);
-
-                        imagealphablending($resized, false);
-                        imagesavealpha($resized, true);
-                        $transparent = imagecolorallocatealpha($resized, 255, 255, 255, 127);
-                        imagefilledrectangle($resized, 0, 0, $newW, $newH, $transparent);
-                        imagealphablending($resized, true);
-
-                        imagecopyresampled($resized, $srcImage, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
-                        imagedestroy($srcImage);
-                        $srcImage = $resized;
-                    }
-
-                    imagewebp($srcImage, $destPath, 82);
-                    imagedestroy($srcImage);
-
-                    return $propertyCode . '/' . $filename;
-                }
-            } catch (\Throwable $e) {
-                // Fall through ke simpan original
-            }
-        }
-
-        // ── Driver 3: Simpan file original ────────────────────────────────────
-        $origFilename = $uuid . '.' . $file->extension();
-        $file->move($directory, $origFilename);
-        return $propertyCode . '/' . $origFilename;
+        return $propertyCode . '/' . $filename;
     }
 
     private function storePhotos(Property $property, array $files, int $startOrder = 0): void
@@ -446,10 +460,10 @@ class PropertyAdminController extends Controller
 
     private function deletePhotoFile(string $filePath): void
     {
-        $fullPath = public_path('images/properties/' . $filePath);
-        if (File::exists($fullPath)) {
-            File::delete($fullPath);
-        }
+        File::delete([
+            public_path('images/properties/' . $filePath),
+            public_path('images/thumbs/' . PropertyPhoto::thumbPath($filePath)),
+        ]);
     }
 
     private function generateUniqueSlug(string $title, ?int $ignoreId = null): string

@@ -105,6 +105,33 @@
     .field-select {
         @apply field appearance-none pr-8 cursor-pointer;
     }
+
+    /* ── Isi artikel ────────────────────────────────── */
+    .article-body {
+        @apply text-[1.0625rem] leading-[1.8] text-gray-700 dark:text-charcoal-200;
+    }
+    .article-body > * + * { @apply mt-5; }
+    .article-body h2 {
+        @apply font-serif text-2xl font-bold leading-snug text-gray-900 dark:text-white mt-11 mb-1;
+    }
+    .article-body h3 {
+        @apply text-xl font-semibold leading-snug text-gray-900 dark:text-white mt-8 mb-1;
+    }
+    .article-body a {
+        @apply text-brand-700 dark:text-brand-400 underline decoration-brand-300 dark:decoration-brand-700 underline-offset-2 hover:decoration-2;
+    }
+    .article-body strong, .article-body b { @apply font-semibold text-gray-900 dark:text-white; }
+    .article-body ul { @apply list-disc pl-6 space-y-1.5; }
+    .article-body ol { @apply list-decimal pl-6 space-y-1.5; }
+    .article-body li > ul, .article-body li > ol { @apply mt-1.5; }
+    .article-body blockquote {
+        @apply border-l-4 border-brand-400 pl-5 italic text-gray-600 dark:text-charcoal-300;
+    }
+    .article-body figure { @apply my-8; }
+    .article-body img { @apply w-full h-auto rounded-lg; }
+    .article-body figcaption { @apply mt-2 text-sm text-center text-gray-500 dark:text-charcoal-400; }
+    .article-body hr { @apply my-10 border-gray-200 dark:border-charcoal-800; }
+    .article-body pre { @apply bg-gray-100 dark:bg-charcoal-900 rounded-md p-4 text-sm overflow-x-auto; }
 }
 
 /* ── Navbar scroll behaviour (set via JS) ───────────── */

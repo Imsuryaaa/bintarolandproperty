@@ -15,7 +15,10 @@ class SuperAdminAuthenticate
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (session('admin_role') !== 'super-admin') {
+        // Peran dibaca dari database, bukan hanya dari session
+        $role = \App\Models\Admin::whereKey(session('admin_id'))->value('role');
+
+        if ($role !== 'super-admin') {
             return redirect()->route('admin.dashboard')
                 ->with('error', 'Anda tidak memiliki akses ke halaman tersebut.');
         }

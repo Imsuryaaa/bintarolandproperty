@@ -243,6 +243,35 @@
                             <option value="Triliun" {{ $priceUnit == 'Triliun' ? 'selected' : '' }}>Triliun</option>
                         </select>
                     </div>
+
+                    @if(isset($property) && $property->exists)
+                        {{-- Turun harga: muncul saat harga baru lebih rendah dari harga tersimpan --}}
+                        <div id="price-drop-box" data-original-price="{{ (float) $property->price }}"
+                             class="hidden mt-3 rounded-lg border border-green-200 dark:border-green-900/60 bg-green-50 dark:bg-green-900/15 p-3">
+                            <p class="text-sm font-medium text-green-800 dark:text-green-300">
+                                Harga turun <span id="price-drop-summary"></span>
+                            </p>
+                            <label class="mt-2 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                                <input type="checkbox" id="mark_price_drop" name="mark_price_drop" value="1" checked disabled
+                                       class="mt-0.5 rounded border-gray-300 text-green-600 focus:ring-green-500">
+                                <span>
+                                    Tampilkan sebagai <strong>Turun Harga</strong> selama {{ \App\Models\Property::PRICE_DROP_DAYS }} hari
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">Label di kartu, naik ke urutan terbaru, dan tampil di bagian "Baru Turun Harga" di beranda. Hapus centang jika ini hanya koreksi salah ketik.</span>
+                                </span>
+                            </label>
+                        </div>
+
+                        @if($property->has_recent_price_drop)
+                            <div class="mt-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-3 text-sm text-gray-700 dark:text-gray-300">
+                                Sedang tampil sebagai <strong>Turun Harga</strong> (dari {{ $property->formatted_previous_price }}, −{{ $property->price_drop_percent }}%)
+                                sampai {{ $property->price_dropped_at->copy()->addDays(\App\Models\Property::PRICE_DROP_DAYS)->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i') }} WIB.
+                                <label class="mt-2 flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 cursor-pointer">
+                                    <input type="checkbox" name="clear_price_drop" value="1" class="rounded border-gray-300 text-amber-600 focus:ring-amber-500">
+                                    Hentikan label turun harga sekarang
+                                </label>
+                            </div>
+                        @endif
+                    @endif
                 </div>
             </div>
         </div>
@@ -645,7 +674,7 @@
 
                         {{-- "..." menu top-right --}}
                         <div class="absolute top-1.5 right-1.5">
-                            <div class="relative" x-data="false">
+                            <div class="relative">
                                 <button type="button"
                                         class="photo-menu-btn w-7 h-7 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-sm transition-colors"
                                         data-photo-id="{{ $photo->id }}"
@@ -963,8 +992,7 @@
     </div>
 </div>
 
-{{-- ── AlpineJS (jika belum diload di layout) ────────────────────────── --}}
-<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+{{-- AlpineJS sudah dimuat oleh layout admin (resources/js/app.js) --}}
 {{-- ── SortableJS ────────────────────────────────────────────────── --}}
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script>
@@ -1410,6 +1438,37 @@ document.addEventListener('DOMContentLoaded', function () {
             hint.classList.toggle('hidden', previewGrid.children.length === 0);
         }).observe(previewGrid, { childList: true });
     }
+
+    /* -- Turun harga: tampilkan konfirmasi jika harga baru < harga tersimpan -- */
+    (function () {
+        const box = document.getElementById('price-drop-box');
+        const valueInput = document.getElementById('price_value');
+        const unitSelect = document.querySelector('select[name="price_unit"]');
+        if (!box || !valueInput || !unitSelect) return;
+
+        const original = parseFloat(box.dataset.originalPrice) || 0;
+        const checkbox = document.getElementById('mark_price_drop');
+        const summary  = document.getElementById('price-drop-summary');
+        const units = { Ribu: 1e3, Juta: 1e6, Miliar: 1e9, Triliun: 1e12 };
+        const rupiah = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+        function update() {
+            const value = parseFloat((valueInput.value || '').replace(',', '.'));
+            const price = isNaN(value) ? 0 : value * (units[unitSelect.value] || 1);
+            const dropped = price > 0 && price < original;
+
+            box.classList.toggle('hidden', !dropped);
+            checkbox.disabled = !dropped; // tidak ikut terkirim jika harga tidak turun
+            if (dropped) {
+                const pct = Math.max(1, Math.round((1 - price / original) * 100));
+                summary.textContent = 'dari ' + rupiah(original) + ' menjadi ' + rupiah(price) + ' (−' + pct + '%)';
+            }
+        }
+
+        valueInput.addEventListener('input', update);
+        unitSelect.addEventListener('change', update);
+        update();
+    })();
 
     /* -- Price Input Strict Validation (XXX,XX) ----------------- */
     const priceInput = document.getElementById('price_value');

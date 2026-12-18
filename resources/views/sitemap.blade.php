@@ -34,6 +34,16 @@
         <priority>0.9</priority>
     </url>
 
+    {{-- ── Halaman Area ─────────────────────────────────── --}}
+
+    @foreach(['rumah-primary-bintaro-jaya', 'rumah-bintaro', 'rumah-diluar-bintaro'] as $area)
+    <url>
+        <loc>{{ route('area.show', $area) }}</loc>
+        <changefreq>weekly</changefreq>
+        <priority>0.8</priority>
+    </url>
+    @endforeach
+
     {{-- ── Katalog Tematik (Google Ads Landing Pages) ─────── --}}
     {{-- Priority 0.95 — halaman utama untuk konversi Google Ads --}}
 
@@ -54,6 +64,25 @@
         <lastmod>{{ $category->updated_at->toAtomString() }}</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.85</priority>
+    </url>
+    @endforeach
+
+    {{-- ── Artikel ─────────────────────────────────────── --}}
+
+    @if($articles->isNotEmpty())
+    <url>
+        <loc>{{ route('articles.index') }}</loc>
+        <changefreq>weekly</changefreq>
+        <priority>0.7</priority>
+    </url>
+    @endif
+
+    @foreach($articles as $article)
+    <url>
+        <loc>{{ route('articles.show', $article->slug) }}</loc>
+        <lastmod>{{ $article->updated_at->toAtomString() }}</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.7</priority>
     </url>
     @endforeach
 

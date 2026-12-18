@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Article;
 use App\Models\Property;
 use App\Models\Category;
 use Illuminate\Http\Response;
@@ -24,7 +25,12 @@ class SitemapController extends Controller
         // Halaman katalog tematik (static list dari KatalogController)
         $temas = array_keys(KatalogController::getThemes());
 
-        $content = view('sitemap', compact('properties', 'categories', 'temas'))->render();
+        $articles = Article::published()
+            ->select('slug', 'updated_at')
+            ->latest('published_at')
+            ->get();
+
+        $content = view('sitemap', compact('properties', 'categories', 'temas', 'articles'))->render();
 
         return response($content, 200)
             ->header('Content-Type', 'application/xml');

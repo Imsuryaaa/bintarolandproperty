@@ -26,7 +26,7 @@ class AdminUserController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'username' => 'required|string|max:255|unique:admins,username',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:8|max:255',
             'role' => 'required|in:super-admin,admin',
         ]);
 
@@ -55,7 +55,7 @@ class AdminUserController extends Controller
                 'required', 'string', 'max:255',
                 Rule::unique('admins')->ignore($admin->id),
             ],
-            'password' => 'nullable|string|min:6',
+            'password' => 'nullable|string|min:8|max:255',
             'role' => 'required|in:super-admin,admin',
         ]);
 

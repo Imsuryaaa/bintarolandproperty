@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('page_type', 'daftar_properti')
+
 @section('title', (isset($isHotsale) && $isHotsale ? 'Jual Properti Hotsale Pilihan di Bintaro' : 'Daftar Jual Rumah & Properti di Bintaro') . ' | Bintaro Land Property')
 @section('meta_description', isset($isHotsale) && $isHotsale ? 'Daftar properti hotsale pilihan terbaik dari Bintaro Land Property dengan harga menarik di kawasan Bintaro.' : 'Temukan daftar lengkap jual rumah, kavling, dan properti komersial di Bintaro dan sekitarnya dengan harga terbaik oleh Bintaro Land Property.')
 

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('page_type', 'tentang_kami')
+
 @section('title', 'Tentang Kami | Profil Bintaro Land Property')
 @section('meta_description', 'Pelajari lebih lanjut tentang Bintaro Land Property, agen properti profesional dan terpercaya di Bintaro yang siap membantu mewujudkan hunian ideal Anda.')
 

@@ -10,12 +10,13 @@
 
     {{-- ── Image ──────────────────────────────────── --}}
     <div class="relative overflow-hidden aspect-[4/3]">
-        <img src="{{ $property->image_url }}"
+        <img src="{{ $property->thumb_url }}"
              alt="{{ $property->title }}"
              width="400" height="300"
              loading="lazy"
+             decoding="async"
              class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
-             onerror="this.src='https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600&q=70'">
+             onerror="this.onerror=null; this.src='{{ $property->image_url }}'">
 
         {{-- gradient --}}
         <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent"></div>
@@ -63,10 +64,21 @@
                     Hotsale
                 </span>
             @endif
+
+            {{-- price drop badge (tampil PRICE_DROP_DAYS hari) --}}
+            @if($property->has_recent_price_drop)
+                <span class="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 py-0.5 sm:px-2 sm:py-1 text-[8px] sm:text-[10px] uppercase tracking-wider font-bold text-white rounded bg-green-600/95 backdrop-blur-sm shadow-sm">
+                    <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l-6-6m6 6l6-6"/></svg>
+                    Turun {{ $property->price_drop_percent }}%
+                </span>
+            @endif
         </div>
 
         {{-- price bottom-left --}}
         <div class="absolute bottom-0 left-0 right-0 px-2 py-1.5 sm:px-4 sm:py-3">
+            @if($property->has_recent_price_drop)
+                <p class="text-[9px] sm:text-xs text-gray-300 line-through decoration-gray-300/80 leading-tight drop-shadow">{{ $property->formatted_previous_price }}</p>
+            @endif
             <p class="text-xs sm:text-base font-bold text-white leading-tight drop-shadow">
                 {{ $property->formatted_price }}
                 @if(($property->listing_type ?? 'dijual') === 'disewa' && !empty($property->rent_period))

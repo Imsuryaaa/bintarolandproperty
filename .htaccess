@@ -1,13 +1,22 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    
-    # Mencegah perulangan pengalihan
-    RewriteCond %{REQUEST_URI} !^/public/
-    
-    # Mengalihkan semua request pengunjung agar masuk ke folder public
-    RewriteRule ^(.*)$ public/$1 [L]
 
-     # Force sitemap.xml and robots.txt through Laravel
-    RewriteRule ^sitemap\.xml$ index.php [L]
-    RewriteRule ^robots\.txt$ index.php [L]
+    # ── Satu versi URL untuk Google ──────────────────────────────────────
+    # 1) www → tanpa www
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301,NE]
+
+    # 2) Folder public/ tidak boleh terlihat dari luar: /public/xxx → /xxx
+    #    (THE_REQUEST = permintaan asli pengunjung, bukan hasil rewrite di bawah)
+    RewriteCond %{THE_REQUEST} \s/public(/|\s|\?) [NC]
+    RewriteRule ^public/?(.*)$ /$1 [L,R=301,NE]
+
+    # 3) Hapus garis miring di akhir URL, sebelum request diteruskan ke public/
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} ^(.+)/$
+    RewriteRule ^ %1 [L,R=301,NE]
+
+    # ── Semua request diteruskan ke folder public/ ───────────────────────
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

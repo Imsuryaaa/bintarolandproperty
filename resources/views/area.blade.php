@@ -1,6 +1,9 @@
 @extends('layouts.app')
 
-@section('title', $areaData['title'] . ' – Bintaro Land Property')
+@section('page_type', 'halaman_area')
+
+@section('title', $areaData['title'] . ' | Bintaro Land Property')
+@section('meta_description', $areaData['description'] . ' Lihat unit per cluster dan tanya stok langsung via WhatsApp.')
 
 @section('content')
 

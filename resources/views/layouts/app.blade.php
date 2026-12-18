@@ -5,10 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Jual Rumah di Bintaro & Sekitarnya - Harga Terbaik | Bintaro Land Property')</title>
-    <meta name="description" content="@yield('meta_description', 'Temukan hunian impian Anda bersama Bintaro Land Property. Spesialis jual beli rumah, kavling, dan investasi properti di kawasan strategis Bintaro Jaya dan sekitarnya.')">
-    <meta name="keywords" content="jual rumah bintaro, rumah dijual bintaro, properti bintaro, rumah murah bintaro, bintaro land property, perumahan bintaro jaya">
-    <link rel="canonical" href="{{ url()->current() }}">
+    @php
+        $page = request()->integer('page');
+        $pageSuffix = $page > 1 ? " – Halaman {$page}" : '';
+        $defaultDescription = 'Agen properti di Bintaro Jaya dan sekitarnya. Rumah dijual dan disewakan, kavling, ruko, dan proyek baru, dengan foto lengkap dan konsultasi via WhatsApp.';
+        // Halaman 2+ dari daftar berpaginasi punya canonical sendiri agar listing di halaman belakang tetap terindeks
+        $canonical = url()->current() . ($page > 1 ? '?page=' . $page : '');
+    @endphp
+    <title>@yield('title', 'Jual Rumah di Bintaro & Sekitarnya | Bintaro Land Property'){{ $pageSuffix }}</title>
+    <meta name="description" content="@yield('meta_description', $defaultDescription)">
+    <link rel="canonical" href="{{ $canonical }}">
+
+    {{-- Open Graph: tampilan link saat dibagikan di WhatsApp, Facebook, dll. --}}
+    <meta property="og:site_name" content="Bintaro Land Property">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:type" content="@yield('og_type', 'website')">
+    <meta property="og:title" content="@yield('title', 'Jual Rumah di Bintaro & Sekitarnya | Bintaro Land Property'){{ $pageSuffix }}">
+    <meta property="og:description" content="@yield('meta_description', $defaultDescription)">
+    <meta property="og:url" content="{{ $canonical }}">
+    <meta property="og:image" content="@yield('og_image', asset('unsplash_image/HalamanHome/Properti_Bintaro.webp'))">
+    <meta name="twitter:card" content="summary_large_image">
 
     <!-- Google Search Console Verification -->
     <meta name="google-site-verification" content="VtsXhjyPKKGZ1q3G9lRxUMKUARZDgZTHqefOjV-lOvY" />
@@ -39,13 +55,11 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     {{--
-        Google Ads & GA4 Tracking
-        ══════════════════════════
-        INSTRUKSI SETUP:
-        1. Ganti G-XXXXXXXXXX dengan GA4 Measurement ID Anda
-        2. Ganti AW-XXXXXXXXX dengan Google Ads Conversion ID Anda
-        3. Di Google Ads → Tools → Conversions → buat Conversion Action "wa_click_katalog"
-           lalu copy "send_to" value ke .env sebagai GOOGLE_ADS_CONVERSION_ID
+        GA4 & Google Ads — diatur lewat .env:
+          GOOGLE_GA4_ID             G-XXXXXXXXXX
+          GOOGLE_ADS_ID             AW-XXXXXXXXX           (opsional)
+          GOOGLE_ADS_CONVERSION_ID  AW-XXXXXXXXX/YYYYYYY   (opsional)
+        Event lead dikirim oleh script pelacak di bawah <body>.
     --}}
     @if(env('GOOGLE_GA4_ID'))
     <!-- Google tag (gtag.js) — GA4 + Google Ads -->
@@ -90,7 +104,7 @@
     @if(!View::hasSection('hide_global_wa'))
     <a href="https://wa.me/{{ env('WHATSAPP_NUMBER', '6281234567890') }}?text={{ urlencode('Halo Bintaro Land Property, saya ingin informasi properti.') }}"
        target="_blank" rel="noopener noreferrer"
-       onclick="if(typeof gtag==='function'){gtag('event','wa_click_global',{'event_category':'lead','event_label':'global_float'});}"
+       data-lead-source="tombol_melayang"
        class="hidden xl:flex fixed bottom-6 right-5 z-50 items-center gap-2 px-4 py-3 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-sm font-semibold rounded-full shadow-lg hover:shadow-xl transition-all duration-200 group"
        aria-label="Chat WhatsApp">
         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -99,6 +113,38 @@
         <span class="hidden sm:inline">WhatsApp</span>
     </a>
     @endif
+
+    {{--
+        Pelacak lead
+        ════════════
+        Setiap klik ke WhatsApp agen (wa.me/<nomor>) atau telepon (tel:) dikirim ke GA4
+        sebagai event "wa_click" / "phone_click". Asal tombol dibaca dari atribut
+        data-lead-source pada link; jenis halaman dari @section('page_type').
+        Link "bagikan via WA" (wa.me/?text=...) sengaja tidak dihitung.
+    --}}
+    <script>
+        document.addEventListener('click', function (event) {
+            var link = event.target.closest('a[href]');
+            if (!link || typeof gtag !== 'function') return;
+
+            var href = link.getAttribute('href');
+            var channel = null;
+            if (/^tel:/i.test(href)) channel = 'phone';
+            else if (/wa\.me\/\d/.test(href) || /whatsapp\.com\/send\?phone=\d/.test(href)) channel = 'whatsapp';
+            if (!channel) return;
+
+            var params = {
+                lead_source: link.dataset.leadSource || 'lainnya',
+                page_type: '@yield('page_type', 'lainnya')',
+            };
+
+            gtag('event', channel === 'whatsapp' ? 'wa_click' : 'phone_click', params);
+
+            @if(env('GOOGLE_ADS_CONVERSION_ID'))
+            gtag('event', 'conversion', { send_to: @json(env('GOOGLE_ADS_CONVERSION_ID')) });
+            @endif
+        });
+    </script>
 
 </body>
 </html>

@@ -1,16 +1,25 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-Dro_j66N.css",
+    "file": "assets/app-Ck7GzNeY.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-BVDeRUls.js",
+    "file": "assets/app-CiPDdRwQ.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "css": [
-      "assets/app-Dro_j66N.css"
+      "assets/app-Ck7GzNeY.css"
+    ]
+  },
+  "resources/js/article-editor.js": {
+    "file": "assets/article-editor-BSEaOwYh.js",
+    "name": "article-editor",
+    "src": "resources/js/article-editor.js",
+    "isEntry": true,
+    "css": [
+      "assets/article-editor-C-nQUSxz.css"
     ]
   }
 }

@@ -32,4 +32,21 @@ class PropertyPhoto extends Model
     {
         return asset('images/properties/' . $this->file_path);
     }
+
+    /**
+     * Versi kecil (lebar 640px, WebP) untuk kartu & daftar. Dibuat otomatis oleh
+     * ThumbnailController saat pertama kali diminta.
+     */
+    public function getThumbUrlAttribute(): string
+    {
+        return asset('images/thumbs/' . static::thumbPath($this->file_path));
+    }
+
+    /**
+     * "SP1148/abc.jpg" → "SP1148/abc.webp"
+     */
+    public static function thumbPath(string $filePath): string
+    {
+        return dirname($filePath) . '/' . pathinfo($filePath, PATHINFO_FILENAME) . '.webp';
+    }
 }

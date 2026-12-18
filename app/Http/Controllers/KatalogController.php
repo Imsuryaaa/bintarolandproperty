@@ -36,7 +36,7 @@ class KatalogController extends Controller
         match ($sort) {
             'price_low'  => $query->orderBy('price', 'asc'),
             'price_high' => $query->orderBy('price', 'desc'),
-            default      => $query->latest(),
+            default      => $query->newestFirst(),
         };
 
         $properties = $query->paginate(12)->withQueryString();
@@ -66,7 +66,7 @@ class KatalogController extends Controller
         $configs = [
             'dekat-stasiun' => [
                 'title'            => 'Dekat Stasiun KRL',
-                'meta_title'       => 'Rumah Dijual Dekat Stasiun Bintaro – KRL Commuter Line | Bintaro Land Property',
+                'meta_title'       => 'Rumah Dijual Dekat Stasiun KRL di Bintaro | Bintaro Land',
                 'meta_description' => 'Cari rumah dekat stasiun KRL di Bintaro? Temukan pilihan properti strategis dekat Stasiun Sudimara, Jurangmangu & Rawabuntu. Harga terbaik, proses cepat.',
                 'banner_headline'  => '🚉 Rumah Strategis, 5 Menit ke Stasiun KRL',
                 'banner_subtext'   => 'Nikmati kemudahan commuting ke Jakarta tanpa macet. Unit ready-stock tersedia sekarang.',
@@ -75,7 +75,7 @@ class KatalogController extends Controller
             ],
             'budget-2-miliar' => [
                 'title'            => 'Budget di Bawah 2 Miliar',
-                'meta_title'       => 'Rumah Dijual Bintaro Harga di Bawah 2 Miliar | Bintaro Land Property',
+                'meta_title'       => 'Rumah Bintaro Harga di Bawah Rp 2 Miliar | Bintaro Land',
                 'meta_description' => 'Temukan rumah impian di Bintaro dengan budget di bawah Rp 2 Miliar. Pilihan terlengkap dari kluster primary maupun secondary. Konsultasi gratis!',
                 'banner_headline'  => '💰 Hunian Nyaman, Budget di Bawah 2 Miliar!',
                 'banner_subtext'   => 'Cicilan mulai 7 juta/bulan dengan KPR bunga kompetitif.',
@@ -84,7 +84,7 @@ class KatalogController extends Controller
             ],
             'ready-stock' => [
                 'title'            => 'Ready Stock & Siap Huni',
-                'meta_title'       => 'Rumah Ready Stock Siap Huni di Bintaro Jaya | Bintaro Land Property',
+                'meta_title'       => 'Rumah Ready Stock Siap Huni di Bintaro Jaya | Bintaro Land',
                 'meta_description' => 'Tidak mau nunggu lama? Temukan rumah ready stock siap huni di kawasan Bintaro Jaya. Bisa langsung KPR dan ditempati bulan ini.',
                 'banner_headline'  => '🏠 Ready Stock! Langsung Huni Bulan Ini',
                 'banner_subtext'   => 'Unit siap huni tanpa inden. Proses KPR cepat 14 hari, free biaya notaris.',
@@ -93,7 +93,7 @@ class KatalogController extends Controller
             ],
             'investasi-properti' => [
                 'title'            => 'Investasi Properti Bintaro',
-                'meta_title'       => 'Investasi Properti Terbaik di Bintaro Jaya – ROI Tinggi | Bintaro Land Property',
+                'meta_title'       => 'Properti untuk Investasi di Bintaro Jaya | Bintaro Land',
                 'meta_description' => 'Bintaro Jaya adalah kawasan dengan pertumbuhan harga properti konsisten. Temukan pilihan investasi rumah, ruko, dan kavling terbaik.',
                 'banner_headline'  => '📈 Investasi Properti Bintaro – Nilai Naik Terus!',
                 'banner_subtext'   => 'Kawasan terencana dengan ROI rata-rata 8-12% per tahun.',
@@ -102,7 +102,7 @@ class KatalogController extends Controller
             ],
             'hotsale-terbatas' => [
                 'title'            => 'Penawaran Terbatas – Hotsale',
-                'meta_title'       => 'Properti Hotsale Pilihan di Bintaro – Penawaran Terbatas! | Bintaro Land Property',
+                'meta_title'       => 'Properti Hotsale di Bintaro | Bintaro Land Property',
                 'meta_description' => 'Unit hotsale dengan penawaran eksklusif di kawasan Bintaro Jaya. Harga spesial, bonus menarik, dan unit terbatas. Hubungi kami sekarang!',
                 'banner_headline'  => '🔥 Penawaran Hotsale – Stok Sangat Terbatas!',
                 'banner_subtext'   => 'Unit pilihan dengan bonus furnishing + free biaya KPR. Penawaran berakhir akhir bulan ini.',

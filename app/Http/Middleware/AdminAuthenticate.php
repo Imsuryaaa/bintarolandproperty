@@ -22,6 +22,13 @@ class AdminAuthenticate
                 ->with('error', 'Sesi telah berakhir atau akun Anda dinonaktifkan.');
         }
 
+        // Selaraskan session dengan data terbaru di database (mis. peran baru saja diubah super-admin)
+        $request->session()->put([
+            'admin_role' => $admin->role,
+            'admin_name' => $admin->name,
+            'admin_username' => $admin->username,
+        ]);
+
         // Membagikan admin yang sedang login ke seluruh views
         \Illuminate\Support\Facades\View::share('currentAdmin', $admin);
 

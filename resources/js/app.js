@@ -15,10 +15,13 @@
 
 // ── Imports ──────────────────────────────────────────────────────────────────
 import Alpine from 'alpinejs';
+import collapse from '@alpinejs/collapse';
 import './bootstrap';
 import '../css/app.css';
 
 // ── Expose Alpine globally ────────────────────────────────────────────────────
+// Alpine hanya dimuat dari bundle ini; jangan tambahkan Alpine dari CDN di view.
+Alpine.plugin(collapse); // x-collapse (mis. bagian detail di form properti admin)
 window.Alpine = Alpine;
 
 // ── Detect mobile sekali saja ─────────────────────────────────────────────────

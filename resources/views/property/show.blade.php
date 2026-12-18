@@ -1,47 +1,71 @@
 @extends('layouts.app')
 
-@section('title', 'Jual ' . $property->title . ($property->district ? ' di ' . $property->district : ' di Bintaro') . ' | Bintaro Land Property')
-@section('meta_description', 'Dijual ' . $property->title . '. ' . Str::limit(strip_tags($property->description), 120))
+@section('page_type', 'detail_properti')
 
 @php
     use Illuminate\Support\Str;
+    use App\Models\Property;
+
     $property->load('photos');
     $allPhotos = $property->photos->count()
         ? $property->photos->map(fn($p) => $p->url)->values()->toArray()
         : [$property->image_url];
+
+    // ── SEO: judul & deskripsi dari data terstruktur listing ──
+    $isRent    = ($property->listing_type ?? 'dijual') === 'disewa';
+    $typeLabel = strtolower(Property::TYPES[$property->property_type]['label'] ?? $property->property_type);
+    $place     = $property->district ?: $property->city;
+    $specs     = array_filter([
+        $property->land_area  > 0 ? 'LT ' . number_format($property->land_area, 0, ',', '.') . ' m²' : null,
+        $property->build_area > 0 ? 'LB ' . number_format($property->build_area, 0, ',', '.') . ' m²' : null,
+        $property->bedrooms   > 0 ? $property->bedrooms . ' KT' : null,
+        $property->bathrooms  > 0 ? $property->bathrooms . ' KM' : null,
+    ]);
+    $priceText = Property::shortPrice((float) $property->price)
+        . ($isRent && $property->rent_period ? ' per ' . $property->rent_period
+            : (($property->price_type ?? 'total') === 'per_m2' ? ' per m²' : ''));
+    $cleanDescription = trim(preg_replace('/\s+/u', ' ',
+        preg_replace('/\b(deskripsi|keterangan)\s*:\s*/iu', '', strip_tags(str_replace('*', '', (string) $property->description)))
+    ));
+    $summary = ($isRent ? 'Disewakan ' : 'Dijual ') . $typeLabel . ($place ? " di {$place}" : '')
+        . ($specs ? ': ' . implode(', ', $specs) : '') . ". Harga {$priceText}.";
+    $metaDescription = Str::limit(trim($summary . ' ' . $cleanDescription), 155, '…');
+
+    $primaryCategory = $property->categories->first();
+    $schemaProduct = [
+        '@context'    => 'https://schema.org',
+        '@type'       => 'Product',
+        'name'        => $property->title,
+        'sku'         => $property->property_code,
+        'image'       => array_slice($allPhotos, 0, 5),
+        'description' => Str::limit($summary . ' ' . $cleanDescription, 300, '…'),
+        'offers'      => [
+            '@type'         => 'Offer',
+            'url'           => route('property.show', $property),
+            'priceCurrency' => 'IDR',
+            'price'         => (string) round((float) $property->price),
+            'availability'  => 'https://schema.org/InStock',
+        ],
+    ];
+    $schemaBreadcrumb = [
+        '@context'        => 'https://schema.org',
+        '@type'           => 'BreadcrumbList',
+        'itemListElement' => array_values(array_filter([
+            ['@type' => 'ListItem', 'position' => 1, 'name' => 'Beranda', 'item' => route('home')],
+            $primaryCategory ? ['@type' => 'ListItem', 'position' => 2, 'name' => $primaryCategory->name, 'item' => route('category.show', $primaryCategory)] : null,
+            ['@type' => 'ListItem', 'position' => $primaryCategory ? 3 : 2, 'name' => $property->title, 'item' => route('property.show', $property)],
+        ])),
+    ];
 @endphp
 
-@section('head')
-{{-- Open Graph / WhatsApp preview --}}
-<meta property="og:type"        content="website">
-<meta property="og:url"         content="{{ url()->current() }}">
-<meta property="og:title"       content="{{ $property->title }} | Bintaro Land Property">
-<meta property="og:description" content="{{ Str::limit(strip_tags($property->description), 155) }}">
-<meta property="og:image"       content="{{ $allPhotos[0] ?? asset('images/logo.jpg') }}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:site_name"   content="Bintaro Land Property">
-<meta name="twitter:card"       content="summary_large_image">
-<meta name="twitter:image"      content="{{ $allPhotos[0] ?? asset('images/logo.jpg') }}">
+{{-- Google memotong judul ±60 karakter: merek hanya ditambahkan jika judul listing masih pendek --}}
+@section('title', mb_strlen($property->title) > 55 ? $property->title : $property->title . ' | Bintaro Land')
+@section('meta_description', $metaDescription)
+@section('og_image', $allPhotos[0] ?? asset('images/logo.jpg'))
 
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org/",
-  "@type": "Product",
-  "name": "{{ $property->title }}",
-  "image": [
-    "{{ $allPhotos[0] ?? '' }}"
-  ],
-  "description": "{{ Str::limit(strip_tags($property->description), 150) }}",
-  "offers": {
-    "@type": "Offer",
-    "url": "{{ url()->current() }}",
-    "priceCurrency": "IDR",
-    "price": "{{ $property->price }}",
-    "availability": "https://schema.org/InStock"
-  }
-}
-</script>
+@section('head')
+<script type="application/ld+json">{!! json_encode($schemaProduct, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+<script type="application/ld+json">{!! json_encode($schemaBreadcrumb, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
 @endsection
 
 @section('content')
@@ -191,7 +215,18 @@
                             </p>
                         @endif
 
-                        <div class="flex items-baseline gap-2 pt-4 border-t border-gray-100 dark:border-charcoal-800">
+                        @if($property->has_recent_price_drop)
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 border-t border-gray-100 dark:border-charcoal-800">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l-6-6m6 6l6-6"/></svg>
+                                    Turun harga {{ $property->price_drop_percent }}%
+                                </span>
+                                <span class="text-sm text-gray-400 dark:text-charcoal-500 line-through">{{ $property->formatted_previous_price }}</span>
+                                <span class="text-xs text-gray-400 dark:text-charcoal-500">sejak {{ $property->price_dropped_at->copy()->timezone('Asia/Jakarta')->translatedFormat('j F Y') }}</span>
+                            </div>
+                        @endif
+
+                        <div class="flex items-baseline gap-2 {{ $property->has_recent_price_drop ? 'pt-2' : 'pt-4 border-t border-gray-100 dark:border-charcoal-800' }}">
                             <p class="text-xs text-gray-400 dark:text-charcoal-500">Harga</p>
                             <p class="text-2xl sm:text-3xl font-bold text-brand-600 dark:text-brand-400">
                                 {{ $property->formatted_price }}
@@ -283,11 +318,18 @@
                             </p>
                             <a href="{{ $property->whatsapp_url }}"
                                target="_blank" rel="noopener noreferrer"
+                               data-lead-source="detail_sidebar"
                                class="btn-wa w-full justify-center py-2.5 text-sm mb-2">
                                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
                                 Chat WhatsApp
                             </a>
-                            <p class="text-center text-[10px] text-gray-400 dark:text-charcoal-500">Pesan otomatis berisi detail properti ini</p>
+                            <a href="tel:+{{ env('WHATSAPP_NUMBER', '6281234567890') }}"
+                               data-lead-source="detail_sidebar"
+                               class="btn-outline w-full justify-center py-2.5 text-sm mb-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                                Telepon Agen
+                            </a>
+                            <p class="text-center text-[10px] text-gray-400 dark:text-charcoal-500">Pesan WhatsApp otomatis berisi kode &amp; judul properti ini</p>
                         </div>
 
                         {{-- Quick info --}}
@@ -335,6 +377,7 @@
     {{-- ── Mobile WA sticky bar (compact) ──────────── --}}
     <div class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-charcoal-950/95 backdrop-blur border-t border-gray-200 dark:border-charcoal-800 px-4 py-2.5 safe-area-bottom">
         <a href="{{ $property->whatsapp_url }}" target="_blank" rel="noopener noreferrer"
+           data-lead-source="detail_bar_mobile"
            class="flex items-center justify-center gap-2 w-full py-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white text-sm font-semibold rounded-md transition-colors">
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
             Tanyakan via WhatsApp

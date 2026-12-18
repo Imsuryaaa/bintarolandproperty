@@ -24,11 +24,31 @@ class Category extends Model
         'banner_badge',
         // WhatsApp conversion
         'wa_message_template',
+        // Konten halaman proyek / area
+        'tagline',
+        'developer',
+        'description',
+        'access_points',
+        'facilities',
+        'faqs',
+        'map_query',
     ];
 
     protected $casts = [
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
+        'access_points' => 'array',
+        'facilities'    => 'array',
+        'faqs'          => 'array',
+        'created_at'    => 'datetime',
+        'updated_at'    => 'datetime',
+    ];
+
+    /**
+     * Label grup untuk ditampilkan (Primary / Secondary / Luar Bintaro).
+     */
+    public const GROUP_LABELS = [
+        'primary'      => 'Primary Bintaro Jaya',
+        'secondary'    => 'Secondary Bintaro Jaya',
+        'luar_bintaro' => 'Diluar Bintaro Jaya',
     ];
 
     /**
@@ -87,20 +107,80 @@ class Category extends Model
     }
 
     /**
+     * Artikel yang membahas proyek/area ini.
+     */
+    public function articles(): BelongsToMany
+    {
+        return $this->belongsToMany(Article::class);
+    }
+
+    /**
      * Get the effective meta title (falls back to a generated one).
      */
     public function getEffectiveMetaTitle(): string
     {
         return $this->meta_title
-            ?? "Jual Properti {$this->name} – Harga Terbaik | Bintaro Land Property";
+            ?: "Jual Properti {$this->name} – Harga Terbaik | Bintaro Land Property";
     }
 
     /**
      * Get the effective meta description (falls back to a generated one).
+     * Jika $priceFrom diberikan, deskripsi otomatis menyebut harga mulai & jumlah unit.
      */
-    public function getEffectiveMetaDescription(): string
+    public function getEffectiveMetaDescription(?float $priceFrom = null, int $unitCount = 0): string
     {
-        return $this->meta_description
-            ?? "Temukan pilihan properti terbaik di {$this->name}. Hubungi Bintaro Land Property untuk info harga, spesifikasi, dan promo eksklusif.";
+        if ($this->meta_description) {
+            return $this->meta_description;
+        }
+
+        if ($priceFrom && $unitCount > 0) {
+            return "{$unitCount} properti dijual di {$this->name}, harga mulai " . Property::shortPrice($priceFrom)
+                . ". Lihat foto, spesifikasi, dan tanya stok langsung ke agen Bintaro Land Property.";
+        }
+
+        return "Temukan pilihan properti terbaik di {$this->name}. Hubungi Bintaro Land Property untuk info harga, spesifikasi, dan promo eksklusif.";
+    }
+
+    /**
+     * Deskripsi dipecah per paragraf (dipisah baris kosong).
+     */
+    public function descriptionParagraphs(): array
+    {
+        if (! $this->description) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map('trim', preg_split('/\R\s*\R/', $this->description))
+        ));
+    }
+
+    /**
+     * Bagian konten halaman yang sudah diisi — untuk indikator di admin.
+     *
+     * @return array{items: array<string, bool>, filled: int, total: int, status: string}
+     *         status: kosong | sebagian | lengkap
+     */
+    public function contentCompleteness(): array
+    {
+        $items = [
+            'Judul SEO'       => filled($this->meta_title),
+            'Deskripsi SEO'   => filled($this->meta_description),
+            'Kalimat pembuka' => filled($this->tagline),
+            'Tentang proyek'  => filled($this->description),
+            'Lokasi & akses'  => ! empty($this->access_points),
+            'Fasilitas'       => ! empty($this->facilities),
+            'FAQ'             => ! empty($this->faqs),
+        ];
+
+        $filled = count(array_filter($items));
+        $total  = count($items);
+
+        return [
+            'items'  => $items,
+            'filled' => $filled,
+            'total'  => $total,
+            'status' => $filled === 0 ? 'kosong' : ($filled === $total ? 'lengkap' : 'sebagian'),
+        ];
     }
 }

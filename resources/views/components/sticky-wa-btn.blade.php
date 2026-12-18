@@ -6,13 +6,10 @@
     Props:
       $waUrl         — Full WhatsApp URL termasuk pre-filled message
       $waMessage     — Teks pesan (untuk display tooltip)
-      $categoryName  — Nama kategori/tema (untuk gtag event label)
-      $gaEventLabel  — Optional override untuk Google Ads event label
---}}
+      $categoryName  — Nama kategori/tema (untuk aria-label)
 
-@php
-    $gaLabel = $gaEventLabel ?? ($categoryName ?? 'katalog');
-@endphp
+    Klik dilacak oleh script pelacak lead di layouts/app.blade.php.
+--}}
 
 {{-- ── Sticky WhatsApp CTA (Mobile & Desktop) ─────────────────────────────── --}}
 <a id="sticky-wa-btn"
@@ -20,7 +17,7 @@
    target="_blank"
    rel="noopener noreferrer"
    aria-label="Hubungi via WhatsApp — {{ $categoryName ?? 'Bintaro Land Property' }}"
-   onclick="handleWaClick(event, '{{ addslashes($gaLabel) }}')"
+   data-lead-source="tombol_melayang"
    class="fixed bottom-24 right-4 xl:bottom-8 xl:right-6 z-50 flex items-center gap-0 xl:gap-2.5
           bg-[#25D366] hover:bg-[#20ba5a] active:bg-[#1aa64f]
           text-white font-bold rounded-full shadow-2xl
@@ -57,34 +54,3 @@
     100% { box-shadow: 0 0 0 0   rgba(37, 211, 102, 0);   }
 }
 </style>
-
-<script>
-/**
- * handleWaClick — Google Ads Conversion Tracking + Analytics Event
- *
- * Fires gtag 'wa_click_katalog' event on every WhatsApp button click.
- * Google Ads Bot AI uses this to optimize towards users who click WA
- * (conversion action must be set up in Google Ads → Conversions first).
- */
-function handleWaClick(e, label) {
-    // 1. Google Ads Conversion Event Snippet
-    if (typeof gtag === 'function') {
-        gtag('event', 'conversion', {
-            'send_to': '{{ env("GOOGLE_ADS_CONVERSION_ID", "AW-XXXXXXXXX/YYYYYYYYYYY") }}',
-            'event_category': 'WhatsApp',
-            'event_label': label,
-            'value': 1.0,
-        });
-
-        // 2. GA4 custom event for audience building
-        gtag('event', 'wa_click_katalog', {
-            'event_category': 'lead',
-            'event_label': label,
-            'category_name': label,
-        });
-    }
-
-    // Allow navigation to proceed after a brief delay to ensure gtag fires
-    // (non-blocking: gtag beacon is fire-and-forget)
-}
-</script>

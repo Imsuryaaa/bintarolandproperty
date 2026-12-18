@@ -5,6 +5,14 @@
 
     RewriteEngine On
 
+    # Akses langsung ke /public/... melewati .htaccess root (aturan root tidak berlaku di sini).
+    # Alihkan ke URL tanpa /public dan tanpa www. THE_REQUEST = permintaan asli pengunjung,
+    # sehingga request normal yang diteruskan dari root (/properti → public/properti) tidak terkena.
+    RewriteCond %{HTTP_HOST} ^(?:www\.)?(.+)$ [NC]
+    RewriteRule ^ - [E=CANONICAL_HOST:%1]
+    RewriteCond %{THE_REQUEST} \s/public(/[^\s]*)?\s [NC]
+    RewriteRule ^ https://%{ENV:CANONICAL_HOST}%1 [L,R=301,NE]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

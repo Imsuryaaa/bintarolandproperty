@@ -20,3 +20,13 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+/public/images/thumbs
+
+# Alat & skrip uji lokal
+/ngrok.exe
+/test_render_updated.php
+/composer.json.bak-sebelum-upgrade
+/composer.lock.bak-sebelum-upgrade
+
+# Foto upload dari admin (disimpan di server, bukan di git)
+/public/images/properties/

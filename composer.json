@@ -2,12 +2,16 @@
     "name": "bintaro-land/property",
     "type": "project",
     "description": "Bintaro Land Property - Premium Property Listing Website",
-    "keywords": ["laravel", "property", "real-estate"],
+    "keywords": [
+        "laravel",
+        "property",
+        "real-estate"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "laravel/framework": "^11.0",
-        "laravel/tinker": "^2.9",
+        "laravel/framework": "^12.0",
+        "laravel/tinker": "^2.10.1",
         "spatie/image": "^3.9"
     },
     "require-dev": {
@@ -16,8 +20,7 @@
         "laravel/sail": "^1.26",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.0",
-        "phpunit/phpunit": "^11.0",
-        "spatie/laravel-ignition": "^2.4"
+        "phpunit/phpunit": "^11.0"
     },
     "autoload": {
         "psr-4": {
@@ -60,6 +63,9 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "platform": {
+            "php": "8.3.0"
         }
     },
     "minimum-stability": "stable",

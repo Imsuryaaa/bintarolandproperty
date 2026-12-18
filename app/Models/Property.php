@@ -52,6 +52,11 @@ class Property extends Model
     ];
 
     /**
+     * Berapa hari label "Turun Harga" tampil setelah harga diturunkan.
+     */
+    public const PRICE_DROP_DAYS = 7;
+
+    /**
      * Defines all property types and which spec fields are visible for each.
      * Keys: type slug, Values: array of active field names.
      */
@@ -86,6 +91,8 @@ class Property extends Model
         'build_area'     => 'integer',
         'is_featured'    => 'boolean',
         'catalog_themes' => 'array',   // auto JSON encode/decode
+        'previous_price'   => 'decimal:2',
+        'price_dropped_at' => 'datetime',
         'created_at'     => 'datetime',
         'updated_at'     => 'datetime',
     ];
@@ -146,6 +153,139 @@ class Property extends Model
         return 'Rp ' . number_format($this->price, 0, ',', '.');
     }
 
+    /* ─── Turun harga ─────────────────────────────────────────── */
+
+    /**
+     * Catat perubahan harga sebelum disimpan (atribut diisi, belum di-save).
+     *
+     * - Harga turun + $announce: simpan harga lama & waktu turun. Jika masih dalam
+     *   masa tampil turun harga sebelumnya, harga awal yang lebih tinggi dipertahankan
+     *   sehingga label menunjukkan total penurunan.
+     * - Harga naik: catatan turun harga dihapus.
+     * - $announce false (mis. koreksi salah ketik): tidak dicatat sebagai turun harga.
+     */
+    public function applyPriceChange(float $newPrice, bool $announce): void
+    {
+        $oldPrice = (float) $this->price;
+
+        if ($newPrice > $oldPrice) {
+            $this->clearPriceDrop();
+            return;
+        }
+
+        if ($newPrice < $oldPrice && $announce) {
+            $this->previous_price = $this->has_recent_price_drop
+                ? max((float) $this->previous_price, $oldPrice)
+                : $oldPrice;
+            $this->price_dropped_at = now();
+        }
+    }
+
+    /**
+     * Tanda kemungkinan salah input, untuk filter "Perlu dicek" di admin.
+     * Butuh relasi photos sudah di-load agar tidak memicu query per baris.
+     *
+     * @return string[] Daftar alasan; kosong jika tidak ada yang mencurigakan.
+     */
+    public function dataIssues(): array
+    {
+        $issues = [];
+        $price = (float) $this->price;
+        $listing = $this->listing_type ?? 'dijual';
+        $isTotalPrice = ($this->price_type ?? 'total') === 'total';
+
+        if ($listing === 'dijual' && $isTotalPrice && $this->property_type !== 'tanah' && $price < 300_000_000) {
+            $issues[] = 'Harga jual di bawah Rp 300 juta';
+        }
+
+        if ($listing === 'disewa' && $this->rent_period === 'tahun' && $price > 1_000_000_000) {
+            $issues[] = 'Harga sewa di atas Rp 1 miliar per tahun';
+        }
+
+        $title = strtolower($this->title);
+        if ($listing === 'dijual' && str_contains($title, 'disewa')) {
+            $issues[] = 'Judul "disewakan", tipe iklan "jual"';
+        } elseif ($listing === 'disewa' && str_contains($title, 'dijual')) {
+            $issues[] = 'Judul "dijual", tipe iklan "sewa"';
+        }
+
+        if ($this->relationLoaded('photos') && $this->photos->isEmpty()) {
+            $issues[] = 'Belum ada foto';
+        }
+
+        return $issues;
+    }
+
+    public function clearPriceDrop(): void
+    {
+        $this->previous_price = null;
+        $this->price_dropped_at = null;
+    }
+
+    /**
+     * Properti yang harganya turun dalam PRICE_DROP_DAYS hari terakhir.
+     */
+    public function scopeRecentPriceDrop($query)
+    {
+        return $query->whereNotNull('price_dropped_at')
+            ->where('price_dropped_at', '>=', now()->subDays(self::PRICE_DROP_DAYS))
+            ->whereColumn('previous_price', '>', 'price');
+    }
+
+    /**
+     * Urutan "terbaru": properti yang turun harga dianggap baru tayang pada tanggal turunnya.
+     */
+    public function scopeNewestFirst($query)
+    {
+        return $query->orderByRaw('COALESCE(price_dropped_at, created_at) DESC')
+            ->orderByDesc('id');
+    }
+
+    public function getHasRecentPriceDropAttribute(): bool
+    {
+        return $this->price_dropped_at !== null
+            && $this->previous_price !== null
+            && (float) $this->previous_price > (float) $this->price
+            && $this->price_dropped_at->gte(now()->subDays(self::PRICE_DROP_DAYS));
+    }
+
+    /**
+     * Persentase penurunan harga (dibulatkan, minimal 1%).
+     */
+    public function getPriceDropPercentAttribute(): int
+    {
+        if (! $this->has_recent_price_drop) {
+            return 0;
+        }
+
+        return max(1, (int) round((1 - (float) $this->price / (float) $this->previous_price) * 100));
+    }
+
+    public function getFormattedPreviousPriceAttribute(): string
+    {
+        return 'Rp ' . number_format((float) $this->previous_price, 0, ',', '.');
+    }
+
+    /**
+     * Format harga ringkas: 3.500.000.000 → "Rp 3,5 M", 850.000.000 → "Rp 850 Jt".
+     */
+    public static function shortPrice(float $price): string
+    {
+        if ($price >= 1_000_000_000) {
+            $value = round($price / 1_000_000_000, 2);
+            $suffix = 'M';
+        } elseif ($price >= 1_000_000) {
+            $value = round($price / 1_000_000, 1);
+            $suffix = 'Jt';
+        } else {
+            return 'Rp ' . number_format($price, 0, ',', '.');
+        }
+
+        $formatted = rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',');
+
+        return "Rp {$formatted} {$suffix}";
+    }
+
     /**
      * Get formatted land area attribute.
      */
@@ -166,6 +306,18 @@ class Property extends Model
      * Get the primary (cover) image URL.
      * Priority: first uploaded photo → legacy image_path → placeholder
      */
+    /**
+     * Foto utama versi kecil untuk kartu & daftar (fallback ke image_url jika belum ada foto).
+     */
+    public function getThumbUrlAttribute(): string
+    {
+        if ($this->relationLoaded('photos') && $this->photos->isNotEmpty()) {
+            return $this->photos->first()->thumb_url;
+        }
+
+        return $this->image_url;
+    }
+
     public function getImageUrlAttribute(): string
     {
         // Use first photo from multi-photo system if available
